@@ -1,0 +1,13 @@
+namespace blood_test
+
+test "contract case 1" {
+    assert result_valid(1, 2, 3, 6)
+}
+
+test "contract case 2" {
+    assert !result_valid(1, 2, 3, 7)
+}
+
+test "contract case 3" {
+    assert !result_valid(std.u64.MAX, 1, 0, std.u64.MAX)
+}
