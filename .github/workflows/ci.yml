@@ -24,5 +24,6 @@ jobs:
       - run: blood test
       - run: blood test --engine native
       - run: blood build blood_test.main -o app
-      - run: printf '1 2 3 6\\n' | ./app | grep -x accept
+      - shell: bash
+        run: printf '%s\n' '1 2 3 6' | ./app | grep -x accept
       - run: blood bench
