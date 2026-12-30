@@ -1,0 +1,20 @@
+namespace blood_test
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    try {
+        let text = std.sys.Stdio.read_all_bytes(4096)?.to_str()?
+        let parts = text.trim().split(" ")
+        if parts.len() != 4 { return 2 }
+        let a = std.num.parse_u64(parts[0])?
+        let b = std.num.parse_u64(parts[1])?
+        let c = std.num.parse_u64(parts[2])?
+        let d = std.num.parse_u64(parts[3])?
+        let accepted = result_valid(a, b, c, d)
+        std.sys.Stdio.write_out(if accepted { "accept\n" } else { "reject\n" })?
+        0
+    } catch {
+        std.sys.IoError { .. } => 1,
+        std.Malformed { .. } => 2,
+        std.Overflow { .. } => 2,
+    }
+}

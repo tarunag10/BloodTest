@@ -1,0 +1,8 @@
+Package {
+    name: "blood_test"
+    version: "0.1.0"
+    entry: "blood_test.main"
+    toolchain: "0.0.26"
+    caps: [.Stdio]
+    deps: [Dep { name: "bloodworks", source: .Git { url: "https://github.com/tarunag10/BloodWorks.git", rev: "c54e35dff4fce5a82612c8de5bee765a5ba695be" }, caps: [] }]
+}
