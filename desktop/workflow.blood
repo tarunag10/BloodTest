@@ -1,0 +1,52 @@
+namespace test_desktop
+
+@derive(std.Json)
+pub struct Case {
+    pub id: str
+    pub outcome: str
+    pub milliseconds: u64
+}
+@derive(std.Json)
+pub struct Request {
+    pub cases: Vec<Case>
+}
+@derive(std.Json)
+pub struct Response {
+    pub ok: bool
+    pub error: str
+    pub passed: u64
+    pub failed: u64
+    pub skipped: u64
+    pub total_ms: u64
+    pub failures: Vec<str>
+}
+
+priv fn bad(message: str) -> Response { Response { ok: false, error: message.clone(), passed: 0, failed: 0, skipped: 0, total_ms: 0, failures: [] } }
+pub fn plan(req: Request) -> Response {
+    if req.cases.len() > 4096 { return bad("case limit") }
+    let passed: u64 = 0
+    let failed: u64 = 0
+    let skipped: u64 = 0
+    let total_ms: u64 = 0
+    let seen: Vec<str> = []
+    let failures: Vec<str> = []
+    for i in 0..req.cases.len() {
+        if req.cases[i].id.is_empty() || seen.contains(req.cases[i].id) { return bad("invalid or duplicate case") }
+        seen.push(req.cases[i].id.clone())
+        if !bloodworks.fits(total_ms, req.cases[i].milliseconds, std.u64.MAX) { return bad("duration overflow") }
+        total_ms += req.cases[i].milliseconds
+        if req.cases[i].outcome == "pass" { passed += 1 }
+        else if req.cases[i].outcome == "fail" { failed += 1
+            failures.push(req.cases[i].id.clone())
+        } else if req.cases[i].outcome == "skip" { skipped += 1 }
+        else { return bad("unknown outcome") }
+    }
+    if !result_valid(passed, failed, skipped, req.cases.len()) { return bad("invalid totals") }
+    Response { ok: true, error: "", passed, failed, skipped, total_ms, failures: move failures }
+}
+
+pub fn process_json(text: str) -> str fails { std.json.Bad } {
+    let req = std.json.decode<Request>(text)?
+    std.json.encode(plan(req))
+}
+
