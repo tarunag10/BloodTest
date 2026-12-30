@@ -1,0 +1,22 @@
+namespace blood_test
+
+test "JSON workflow case 1" {
+    let encoded = process_json("{\"cases\":[{\"id\":\"a\",\"outcome\":\"pass\",\"milliseconds\":10},{\"id\":\"b\",\"outcome\":\"fail\",\"milliseconds\":20},{\"id\":\"c\",\"outcome\":\"skip\",\"milliseconds\":0}]}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == true
+    assert result.error == ""
+}
+
+test "JSON workflow case 2" {
+    let encoded = process_json("{\"cases\":[{\"id\":\"a\",\"outcome\":\"unknown\",\"milliseconds\":10}]}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == false
+    assert result.error == "unknown outcome"
+}
+
+test "JSON workflow case 3" {
+    let encoded = process_json("{\"cases\":[{\"id\":\"a\",\"outcome\":\"pass\",\"milliseconds\":10},{\"id\":\"a\",\"outcome\":\"fail\",\"milliseconds\":10}]}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == false
+    assert result.error == "invalid or duplicate case"
+}

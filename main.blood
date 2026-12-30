@@ -2,7 +2,12 @@ namespace blood_test
 
 pub fn main() -> u8 needs { std.sys.Stdio } {
     try {
-        let text = std.sys.Stdio.read_all_bytes(4096)?.to_str()?
+        let text = std.sys.Stdio.read_all_bytes(1048576)?.to_str()?
+        if text.trim().starts_with("{") {
+            let output = process_json(text)?
+            std.sys.Stdio.write_out(output)?
+            return 0
+        }
         let parts = text.trim().split(" ")
         if parts.len() != 4 { return 2 }
         let a = std.num.parse_u64(parts[0])?
@@ -16,5 +21,6 @@ pub fn main() -> u8 needs { std.sys.Stdio } {
         std.sys.IoError { .. } => 1,
         std.Malformed { .. } => 2,
         std.Overflow { .. } => 2,
+        std.json.Bad { .. } => 2,
     }
 }
