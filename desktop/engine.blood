@@ -1,8 +1,0 @@
-namespace test_desktop
-
-pub fn result_valid(passed: u64, failed: u64, skipped: u64, total: u64) -> bool {
-    if !bloodworks.fits(passed, failed, total) { return false }
-    if !bloodworks.fits(passed + failed, skipped, total) { return false }
-    passed + failed + skipped == total
-}
-

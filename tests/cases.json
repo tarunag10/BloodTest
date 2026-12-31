@@ -1,79 +1,125 @@
 [
   {
-    "input": {
-      "cases": [
-        {
-          "id": "a",
-          "outcome": "pass",
-          "milliseconds": 10
-        },
-        {
-          "id": "b",
-          "outcome": "fail",
-          "milliseconds": 20
-        },
-        {
-          "id": "c",
-          "outcome": "skip",
-          "milliseconds": 0
-        }
-      ]
-    },
+    "input": {"cases": [
+      {"id": "a", "outcome": "pass", "milliseconds": 10},
+      {"id": "b", "outcome": "fail", "milliseconds": 20},
+      {"id": "c", "outcome": "skip", "milliseconds": 0}
+    ]},
     "expected": {
-      "ok": true,
-      "error": "",
-      "passed": 1,
-      "failed": 1,
-      "skipped": 1,
-      "total_ms": 30,
-      "failures": [
-        "b"
-      ]
+      "ok": true, "error": "", "passed": 1, "failed": 1, "skipped": 1,
+      "total_cases": 3, "accounted": 3, "accounted_ok": true,
+      "total_ms": 30, "avg_ms": 10, "pass_rate_pct": 33,
+      "slowest_case": "b", "slowest_ms": 20,
+      "failures": ["b"], "skipped_ids": ["c"]
     }
   },
   {
-    "input": {
-      "cases": [
-        {
-          "id": "a",
-          "outcome": "unknown",
-          "milliseconds": 10
-        }
-      ]
-    },
+    "input": {"cases": [{"id": "a", "outcome": "unknown", "milliseconds": 10}]},
     "expected": {
-      "ok": false,
-      "error": "unknown outcome",
-      "passed": 0,
-      "failed": 0,
-      "skipped": 0,
-      "total_ms": 0,
-      "failures": []
+      "ok": false, "error": "unknown outcome", "passed": 0, "failed": 0, "skipped": 0,
+      "total_cases": 0, "accounted": 0, "accounted_ok": false,
+      "total_ms": 0, "avg_ms": 0, "pass_rate_pct": 0,
+      "slowest_case": "", "slowest_ms": 0,
+      "failures": [], "skipped_ids": []
     }
   },
   {
-    "input": {
-      "cases": [
-        {
-          "id": "a",
-          "outcome": "pass",
-          "milliseconds": 10
-        },
-        {
-          "id": "a",
-          "outcome": "fail",
-          "milliseconds": 10
-        }
-      ]
-    },
+    "input": {"cases": [
+      {"id": "a", "outcome": "pass", "milliseconds": 10},
+      {"id": "a", "outcome": "fail", "milliseconds": 10}
+    ]},
     "expected": {
-      "ok": false,
-      "error": "invalid or duplicate case",
-      "passed": 0,
-      "failed": 0,
-      "skipped": 0,
-      "total_ms": 0,
-      "failures": []
+      "ok": false, "error": "invalid or duplicate case", "passed": 0, "failed": 0, "skipped": 0,
+      "total_cases": 0, "accounted": 0, "accounted_ok": false,
+      "total_ms": 0, "avg_ms": 0, "pass_rate_pct": 0,
+      "slowest_case": "", "slowest_ms": 0,
+      "failures": [], "skipped_ids": []
+    }
+  },
+  {
+    "input": {"cases": [{"id": "   ", "outcome": "pass", "milliseconds": 10}]},
+    "expected": {
+      "ok": false, "error": "invalid or duplicate case", "passed": 0, "failed": 0, "skipped": 0,
+      "total_cases": 0, "accounted": 0, "accounted_ok": false,
+      "total_ms": 0, "avg_ms": 0, "pass_rate_pct": 0,
+      "slowest_case": "", "slowest_ms": 0,
+      "failures": [], "skipped_ids": []
+    }
+  },
+  {
+    "input": {"cases": [
+      {"id": "a", "outcome": "pass", "milliseconds": 5},
+      {"id": "b", "outcome": "pass", "milliseconds": 7}
+    ]},
+    "expected": {
+      "ok": true, "error": "", "passed": 2, "failed": 0, "skipped": 0,
+      "total_cases": 2, "accounted": 2, "accounted_ok": true,
+      "total_ms": 12, "avg_ms": 6, "pass_rate_pct": 100,
+      "slowest_case": "b", "slowest_ms": 7,
+      "failures": [], "skipped_ids": []
+    }
+  },
+  {
+    "input": {"cases": [
+      {"id": "a", "outcome": "fail", "milliseconds": 5},
+      {"id": "b", "outcome": "fail", "milliseconds": 10}
+    ]},
+    "expected": {
+      "ok": true, "error": "", "passed": 0, "failed": 2, "skipped": 0,
+      "total_cases": 2, "accounted": 2, "accounted_ok": true,
+      "total_ms": 15, "avg_ms": 8, "pass_rate_pct": 0,
+      "slowest_case": "b", "slowest_ms": 10,
+      "failures": ["a", "b"], "skipped_ids": []
+    }
+  },
+  {
+    "input": {"cases": [
+      {"id": "a", "outcome": "skip", "milliseconds": 1},
+      {"id": "b", "outcome": "skip", "milliseconds": 2}
+    ]},
+    "expected": {
+      "ok": true, "error": "", "passed": 0, "failed": 0, "skipped": 2,
+      "total_cases": 2, "accounted": 2, "accounted_ok": true,
+      "total_ms": 3, "avg_ms": 2, "pass_rate_pct": 0,
+      "slowest_case": "b", "slowest_ms": 2,
+      "failures": [], "skipped_ids": ["a", "b"]
+    }
+  },
+  {
+    "input": {"cases": []},
+    "expected": {
+      "ok": true, "error": "", "passed": 0, "failed": 0, "skipped": 0,
+      "total_cases": 0, "accounted": 0, "accounted_ok": true,
+      "total_ms": 0, "avg_ms": 0, "pass_rate_pct": 0,
+      "slowest_case": "", "slowest_ms": 0,
+      "failures": [], "skipped_ids": []
+    }
+  },
+  {
+    "input": {"cases": [
+      {"id": "a", "outcome": "pass", "milliseconds": 18446744073709551615},
+      {"id": "b", "outcome": "pass", "milliseconds": 1}
+    ]},
+    "expected": {
+      "ok": false, "error": "duration overflow", "passed": 0, "failed": 0, "skipped": 0,
+      "total_cases": 0, "accounted": 0, "accounted_ok": false,
+      "total_ms": 0, "avg_ms": 0, "pass_rate_pct": 0,
+      "slowest_case": "", "slowest_ms": 0,
+      "failures": [], "skipped_ids": []
+    }
+  },
+  {
+    "input": {"cases": [
+      {"id": "a", "outcome": "passed", "milliseconds": 10},
+      {"id": "b", "outcome": "failed", "milliseconds": 20},
+      {"id": "c", "outcome": "skipped", "milliseconds": 5}
+    ]},
+    "expected": {
+      "ok": true, "error": "", "passed": 1, "failed": 1, "skipped": 1,
+      "total_cases": 3, "accounted": 3, "accounted_ok": true,
+      "total_ms": 35, "avg_ms": 12, "pass_rate_pct": 33,
+      "slowest_case": "b", "slowest_ms": 20,
+      "failures": ["b"], "skipped_ids": ["c"]
     }
   }
 ]

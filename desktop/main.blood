@@ -1,19 +1,91 @@
 namespace test_desktop
 
+priv const SAMPLE: str = "{\"cases\":[{\"id\":\"a\",\"outcome\":\"pass\",\"milliseconds\":10},{\"id\":\"b\",\"outcome\":\"fail\",\"milliseconds\":20},{\"id\":\"c\",\"outcome\":\"skip\",\"milliseconds\":0}]}"
+
 @derive(Eq)
-enum Msg { Edit(str), Analyze, Clear }
+enum Msg { Edit(str), Analyze, LoadSample, Clear }
+
+struct Summary {
+    status: str
+    total_line: str
+    passed_line: str
+    failed_line: str
+    skipped_line: str
+    rate_line: str
+    slowest_line: str
+}
 
 struct State {
-    input: str = "{\"cases\":[{\"id\":\"a\",\"outcome\":\"pass\",\"milliseconds\":10},{\"id\":\"b\",\"outcome\":\"fail\",\"milliseconds\":20},{\"id\":\"c\",\"outcome\":\"skip\",\"milliseconds\":0}]}"
-    result: str = "Ready"
+    input: str = SAMPLE
+    status: str = "Ready"
+    total_line: str = "Total cases: -"
+    passed_line: str = "Passed: -"
+    failed_line: str = "Failed: -"
+    skipped_line: str = "Skipped: -"
+    rate_line: str = "Pass rate: -"
+    slowest_line: str = "Slowest case: -"
+}
+
+fn empty_summary() -> Summary {
+    Summary { status: "Ready", total_line: "Total cases: -", passed_line: "Passed: -", failed_line: "Failed: -", skipped_line: "Skipped: -", rate_line: "Pass rate: -", slowest_line: "Slowest case: -" }
+}
+
+fn analyze_summary(input: str) -> Summary {
+    let out = empty_summary()
+    if input.len() > MAX_INPUT_BYTES {
+        out.status = "Input exceeds 1 MiB"
+        return out
+    }
+    let encoded = process_json(input) ?? ""
+    let r = std.json.decode<Response>(encoded) catch {
+        std.json.Bad { .. } => {
+            out.status = "Invalid JSON"
+            return out
+        }
+    }
+    if !r.ok {
+        out.status = r.error.clone()
+        return out
+    }
+    out.status = "Analysis complete: ${r.total_cases} cases"
+    out.total_line = "Total cases: ${r.total_cases} (${r.total_ms} ms)"
+    out.passed_line = "Passed: ${r.passed}"
+    out.failed_line = "Failed: ${r.failed}"
+    out.skipped_line = "Skipped: ${r.skipped}"
+    out.rate_line = "Pass rate: ${r.pass_rate_pct}%"
+    if r.total_cases > 0 {
+        out.slowest_line = "Slowest case: ${r.slowest_case} (${r.slowest_ms} ms)"
+    } else {
+        out.slowest_line = "Slowest case: -"
+    }
+    out
 }
 
 fn analyze(input: str) -> str {
-    if input.len() > 1048576 { return "Input exceeds 1 MiB" }
-    let encoded = process_json(input) ?? ""
-    let result = std.json.decode<Response>(encoded) catch { std.json.Bad { .. } => return "Invalid JSON" }
-    if !result.ok { return result.error.clone() }
-    "Passed: ${result.passed} | Failed: ${result.failed} | Skipped: ${result.skipped} | Total: ${result.total_ms} ms"
+    let r = analyze_summary(input)
+    if !r.status.starts_with("Analysis complete") { return r.status.clone() }
+    "${r.status} | ${r.total_line} | ${r.passed_line} | ${r.failed_line} | ${r.skipped_line} | ${r.rate_line} | ${r.slowest_line}"
+}
+
+fn reset_state(mut s: State) {
+    let base = empty_summary()
+    s.status = base.status
+    s.total_line = base.total_line
+    s.passed_line = base.passed_line
+    s.failed_line = base.failed_line
+    s.skipped_line = base.skipped_line
+    s.rate_line = base.rate_line
+    s.slowest_line = base.slowest_line
+}
+
+fn apply_summary(mut s: State, move r: Summary) {
+    s.status = r.status
+    s.total_line = r.total_line
+    s.passed_line = r.passed_line
+    s.failed_line = r.failed_line
+    s.skipped_line = r.skipped_line
+    s.rate_line = r.rate_line
+    s.slowest_line = r.slowest_line
 }
 
 fn draw(s: State, mut v: ui.View<Msg>) {
@@ -23,30 +95,51 @@ fn draw(s: State, mut v: ui.View<Msg>) {
     let result_style = v.style(ui.Style { bg: .Some(t.surface), pad: ui.Insets.all(16.0), radius: 10.0 })
     v.col("root", ui.Box { h: .Fill, gap: 16.0, style: root }) { mut v =>
         v.text("title", "BloodTest", title)
-        v.label("Test result dashboard")
+        v.label("Validate test-result summaries: accounted outcomes, pass rate, slowest case. No test execution.")
         v.field("input", "Test results JSON", s.input, ui.FieldSpec { h: .Fixed(42.0) }) { move value => .Edit(move value) }
         v.row("actions", ui.Box { gap: 8.0 }) { mut v =>
-            v.button("analyze", "Summarize tests", .Analyze)
+            v.button("analyze", "Analyze", .Analyze)
+            v.button("sample", "Load sample", .LoadSample)
             v.button("clear", "Clear", .Clear)
         }
         v.col("result", ui.Box { style: result_style, gap: 8.0 }) { mut v =>
             v.label("Summary")
-            v.label(s.result)
+            v.label(s.total_line)
+            v.label(s.passed_line)
+            v.label(s.failed_line)
+            v.label(s.skipped_line)
+            v.label(s.rate_line)
+            v.label(s.slowest_line)
+            v.label(s.status)
         }
     }
 }
 
 fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     match msg {
-        .Edit(value) => { s.input = value.clone(); s.result = "Ready" }
-        .Analyze => s.result = analyze(s.input)
-        .Clear => { s.input = ""; s.result = "Ready" }
+        .Edit(value) => {
+            s.input = value.clone()
+            reset_state(mut s)
+        }
+        .Analyze => {
+            let r = analyze_summary(s.input)
+            apply_summary(mut s, r)
+        }
+        .LoadSample => {
+            s.input = SAMPLE.clone()
+            reset_state(mut s)
+            s.status = "Sample loaded"
+        }
+        .Clear => {
+            s.input = ""
+            reset_state(mut s)
+        }
     }
     move cmds
 }
 
 pub fn main() -> u8 {
-    provide { ui.WindowHost } { ui.run("BloodTest", 720.0, 340.0, State {}, draw, on) }
+    provide { ui.WindowHost } { ui.run("BloodTest", 720.0, 620.0, State {}, draw, on) }
 }
 
 pub fn bench_desktop_action(mut b: std.perf.Bencher) -> u64 {

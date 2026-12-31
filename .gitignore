@@ -1,5 +1,7 @@
 build/
 app
+eval_app
+desktop/desktop-app
 .blood/
 .env
 *.key

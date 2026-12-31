@@ -6,10 +6,12 @@ pub struct Case {
     pub outcome: str
     pub milliseconds: u64
 }
+
 @derive(std.Json)
 pub struct Request {
     pub cases: Vec<Case>
 }
+
 @derive(std.Json)
 pub struct Response {
     pub ok: bool
@@ -17,35 +19,75 @@ pub struct Response {
     pub passed: u64
     pub failed: u64
     pub skipped: u64
+    pub total_cases: u64
+    pub accounted: u64
+    pub accounted_ok: bool
     pub total_ms: u64
+    pub avg_ms: u64
+    pub pass_rate_pct: u64
+    pub slowest_case: str
+    pub slowest_ms: u64
     pub failures: Vec<str>
+    pub skipped_ids: Vec<str>
 }
 
-priv fn bad(message: str) -> Response { Response { ok: false, error: message.clone(), passed: 0, failed: 0, skipped: 0, total_ms: 0, failures: [] } }
+pub const MAX_CASES: u64 = 4096
+pub const MAX_INPUT_BYTES: u64 = 1048576
+
+priv fn bad(message: str) -> Response {
+    Response { ok: false, error: message.clone(), passed: 0, failed: 0, skipped: 0, total_cases: 0, accounted: 0, accounted_ok: false, total_ms: 0, avg_ms: 0, pass_rate_pct: 0, slowest_case: "", slowest_ms: 0, failures: [], skipped_ids: [] }
+}
+
+priv fn rounded_div(num: u64, den: u64) -> u64 {
+    if den == 0 { return 0 }
+    let q = num / den
+    let rem = num % den
+    if rem * 2 >= den { q + 1 } else { q }
+}
+
 pub fn plan(req: Request) -> Response {
-    if req.cases.len() > 4096 { return bad("case limit") }
+    let n = req.cases.len()
+    if n > MAX_CASES { return bad("case limit") }
     let passed: u64 = 0
     let failed: u64 = 0
     let skipped: u64 = 0
     let total_ms: u64 = 0
     let seen: Vec<str> = []
     let failures: Vec<str> = []
-    for i in 0..req.cases.len() {
-        if req.cases[i].id.is_empty() || seen.contains(req.cases[i].id) { return bad("invalid or duplicate case") }
-        seen.push(req.cases[i].id.clone())
-        if !bloodworks.fits(total_ms, req.cases[i].milliseconds, std.u64.MAX) { return bad("duration overflow") }
-        total_ms += req.cases[i].milliseconds
-        if req.cases[i].outcome == "pass" { passed += 1 }
-        else if req.cases[i].outcome == "fail" { failed += 1
-            failures.push(req.cases[i].id.clone())
-        } else if req.cases[i].outcome == "skip" { skipped += 1 }
-        else { return bad("unknown outcome") }
+    let skipped_ids: Vec<str> = []
+    let slowest_case: str = ""
+    let slowest_ms: u64 = 0
+    let has_slowest: bool = false
+    for i in 0..n {
+        let c = req.cases[i]
+        if c.id.trim().is_empty() || seen.contains(c.id) { return bad("invalid or duplicate case") }
+        seen.push(c.id.clone())
+        if !bloodworks.fits(total_ms, c.milliseconds, std.u64.MAX) { return bad("duration overflow") }
+        total_ms += c.milliseconds
+        if !has_slowest || c.milliseconds > slowest_ms {
+            slowest_case = c.id.clone()
+            slowest_ms = c.milliseconds
+            has_slowest = true
+        }
+        if c.outcome == "pass" || c.outcome == "passed" { passed += 1 }
+        else if c.outcome == "fail" || c.outcome == "failed" {
+            failed += 1
+            failures.push(c.id.clone())
+        } else if c.outcome == "skip" || c.outcome == "skipped" {
+            skipped += 1
+            skipped_ids.push(c.id.clone())
+        } else { return bad("unknown outcome") }
     }
-    if !result_valid(passed, failed, skipped, req.cases.len()) { return bad("invalid totals") }
-    Response { ok: true, error: "", passed, failed, skipped, total_ms, failures: move failures }
+    let valid = result_valid(passed, failed, skipped, n)
+    if !valid { return bad("invalid totals") }
+    let accounted = passed + failed + skipped
+    let pass_rate_pct = if accounted == 0 { 0 } else { rounded_div(passed * 100, accounted) }
+    let avg_ms = if accounted == 0 { 0 } else { rounded_div(total_ms, accounted) }
+    Response { ok: true, error: "", passed, failed, skipped, total_cases: n, accounted, accounted_ok: true, total_ms, avg_ms, pass_rate_pct, slowest_case, slowest_ms, failures, skipped_ids }
 }
 
 pub fn process_json(text: str) -> str fails { std.json.Bad } {
+    if text.len() > MAX_INPUT_BYTES { return std.json.encode(bad("input too large")) }
     let req = std.json.decode<Request>(text)?
     std.json.encode(plan(req))
 }
@@ -55,6 +97,21 @@ pub fn bench_workflow(mut b: std.perf.Bencher) -> u64 {
     while b.step() {
         let result = process_json("{\"cases\":[{\"id\":\"a\",\"outcome\":\"pass\",\"milliseconds\":10},{\"id\":\"b\",\"outcome\":\"fail\",\"milliseconds\":20},{\"id\":\"c\",\"outcome\":\"skip\",\"milliseconds\":0}]}") ?? ""
         count = count.wrapping_add(result.len().black_box())
+    }
+    count
+}
+
+pub fn bench_plan(mut b: std.perf.Bencher) -> u64 {
+    let count: u64 = 0
+    let cases: Vec<Case> = []
+    for i in 0..4096 {
+        let outcome = if i % 3 == 0 { "pass" } else if i % 3 == 1 { "fail" } else { "skip" }
+        cases.push(Case { id: "c${i}", outcome: outcome, milliseconds: (i * 37 + 11) % 1009 })
+    }
+    while b.step() {
+        let result = plan(Request { cases: cases.clone() })
+        let mixed = result.avg_ms.black_box() ^ result.slowest_ms.black_box() ^ result.pass_rate_pct.black_box()
+        count = count.wrapping_add(mixed)
     }
     count
 }

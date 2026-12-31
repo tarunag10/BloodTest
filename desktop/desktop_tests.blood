@@ -1,25 +1,78 @@
 namespace test_desktop
 
+test "desktop initial state" {
+    let s = State {}
+    assert s.input == SAMPLE
+    assert s.status == "Ready"
+    assert s.total_line == "Total cases: -"
+    assert s.passed_line == "Passed: -"
+    assert s.failed_line == "Failed: -"
+    assert s.skipped_line == "Skipped: -"
+    assert s.rate_line == "Pass rate: -"
+    assert s.slowest_line == "Slowest case: -"
+}
+
+test "desktop edit updates input" {
+    let s = State {}
+    let msg: Msg = .Edit("{\"cases\":[]}")
+    let _ = on(mut s, msg, ui.Cmds.new())
+    assert s.input == "{\"cases\":[]}"
+    assert s.status == "Ready"
+    assert s.total_line == "Total cases: -"
+}
+
 test "desktop executes BloodTest workflow" {
     let s = State {}
-    let w = ui.Scene.open<Msg>(64, 720.0, 340.0)
+    let w = ui.Scene.open<Msg>(64, 720.0, 620.0)
     let sh = ui.FakeShell {}
     let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
     let button = ui.key("root").child("actions").child("analyze")
     w.input_with(mut s, .Activate { id: button }, draw, on)
-    assert s.result == "Passed: 1 | Failed: 1 | Skipped: 1 | Total: 30 ms"
+    assert s.status == "Analysis complete: 3 cases"
+    assert s.total_line == "Total cases: 3 (30 ms)"
+    assert s.passed_line == "Passed: 1"
+    assert s.failed_line == "Failed: 1"
+    assert s.skipped_line == "Skipped: 1"
+    assert s.rate_line == "Pass rate: 33%"
+    assert s.slowest_line == "Slowest case: b (20 ms)"
+    assert analyze(s.input) == "Analysis complete: 3 cases | Total cases: 3 (30 ms) | Passed: 1 | Failed: 1 | Skipped: 1 | Pass rate: 33% | Slowest case: b (20 ms)"
 }
 
 test "desktop rejects malformed input" {
     assert analyze("{") == "Invalid JSON"
+    assert analyze("garbage") == "Invalid JSON"
 }
 
-test "clear resets desktop state" {
+test "desktop reports invalid case error" {
+    let r = analyze_summary("{\"cases\":[{\"id\":\"a\",\"outcome\":\"unknown\",\"milliseconds\":1}]}")
+    assert r.status == "unknown outcome"
+    assert r.passed_line == "Passed: -"
+    assert r.total_line == "Total cases: -"
+    let r2 = analyze_summary("{\"cases\":[{\"id\":\"a\",\"outcome\":\"pass\",\"milliseconds\":1},{\"id\":\"a\",\"outcome\":\"fail\",\"milliseconds\":1}]}")
+    assert r2.status == "invalid or duplicate case"
+}
+
+test "desktop clear resets state" {
     let s = State {}
-    let w = ui.Scene.open<Msg>(64, 720.0, 340.0)
+    let w = ui.Scene.open<Msg>(64, 720.0, 620.0)
     let sh = ui.FakeShell {}
     let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
     w.input_with(mut s, .Activate { id: ui.key("root").child("actions").child("clear") }, draw, on)
     assert s.input == ""
-    assert s.result == "Ready"
+    assert s.status == "Ready"
+    assert s.total_line == "Total cases: -"
+    assert s.slowest_line == "Slowest case: -"
+}
+
+test "desktop load sample fills input" {
+    let s = State {}
+    let w = ui.Scene.open<Msg>(64, 720.0, 620.0)
+    let sh = ui.FakeShell {}
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+    let clear_msg: Msg = .Clear
+    let _ = on(mut s, clear_msg, ui.Cmds.new())
+    assert s.input == ""
+    w.input_with(mut s, .Activate { id: ui.key("root").child("actions").child("sample") }, draw, on)
+    assert s.input == SAMPLE
+    assert s.status == "Sample loaded"
 }

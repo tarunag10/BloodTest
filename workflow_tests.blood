@@ -5,18 +5,205 @@ test "JSON workflow case 1" {
     let result = std.json.decode<Response>(encoded)?
     assert result.ok == true
     assert result.error == ""
+    assert result.passed == 1
+    assert result.failed == 1
+    assert result.skipped == 1
+    assert result.total_cases == 3
+    assert result.accounted == 3
+    assert result.accounted_ok == true
+    assert result.total_ms == 30
+    assert result.avg_ms == 10
+    assert result.pass_rate_pct == 33
+    assert result.slowest_case == "b"
+    assert result.slowest_ms == 20
+    assert result.failures.len() == 1
+    assert result.failures[0] == "b"
+    assert result.skipped_ids.len() == 1
+    assert result.skipped_ids[0] == "c"
 }
 
-test "JSON workflow case 2" {
+test "JSON workflow case 2 unknown outcome" {
     let encoded = process_json("{\"cases\":[{\"id\":\"a\",\"outcome\":\"unknown\",\"milliseconds\":10}]}")?
     let result = std.json.decode<Response>(encoded)?
     assert result.ok == false
     assert result.error == "unknown outcome"
+    assert result.accounted_ok == false
+    assert result.slowest_case == ""
 }
 
-test "JSON workflow case 3" {
+test "JSON workflow case 3 duplicate id" {
     let encoded = process_json("{\"cases\":[{\"id\":\"a\",\"outcome\":\"pass\",\"milliseconds\":10},{\"id\":\"a\",\"outcome\":\"fail\",\"milliseconds\":10}]}")?
     let result = std.json.decode<Response>(encoded)?
     assert result.ok == false
     assert result.error == "invalid or duplicate case"
+    assert result.total_cases == 0
+}
+
+test "all passed" {
+    let encoded = process_json("{\"cases\":[{\"id\":\"a\",\"outcome\":\"pass\",\"milliseconds\":5},{\"id\":\"b\",\"outcome\":\"pass\",\"milliseconds\":7}]}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == true
+    assert result.passed == 2
+    assert result.failed == 0
+    assert result.skipped == 0
+    assert result.total_ms == 12
+    assert result.avg_ms == 6
+    assert result.pass_rate_pct == 100
+    assert result.slowest_case == "b"
+    assert result.slowest_ms == 7
+    assert result.failures.len() == 0
+}
+
+test "all failed" {
+    let encoded = process_json("{\"cases\":[{\"id\":\"a\",\"outcome\":\"fail\",\"milliseconds\":5},{\"id\":\"b\",\"outcome\":\"fail\",\"milliseconds\":10}]}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == true
+    assert result.passed == 0
+    assert result.failed == 2
+    assert result.skipped == 0
+    assert result.total_ms == 15
+    assert result.avg_ms == 8
+    assert result.pass_rate_pct == 0
+    assert result.slowest_case == "b"
+    assert result.failures.len() == 2
+    assert result.failures[0] == "a"
+    assert result.failures[1] == "b"
+}
+
+test "all skipped" {
+    let encoded = process_json("{\"cases\":[{\"id\":\"a\",\"outcome\":\"skip\",\"milliseconds\":1},{\"id\":\"b\",\"outcome\":\"skip\",\"milliseconds\":2}]}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == true
+    assert result.passed == 0
+    assert result.failed == 0
+    assert result.skipped == 2
+    assert result.total_ms == 3
+    assert result.avg_ms == 2
+    assert result.pass_rate_pct == 0
+    assert result.slowest_case == "b"
+    assert result.slowest_ms == 2
+    assert result.skipped_ids.len() == 2
+    assert result.skipped_ids[0] == "a"
+    assert result.skipped_ids[1] == "b"
+}
+
+test "canonical passed failed skipped outcomes" {
+    let encoded = process_json("{\"cases\":[{\"id\":\"a\",\"outcome\":\"passed\",\"milliseconds\":10},{\"id\":\"b\",\"outcome\":\"failed\",\"milliseconds\":20},{\"id\":\"c\",\"outcome\":\"skipped\",\"milliseconds\":5}]}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == true
+    assert result.passed == 1
+    assert result.failed == 1
+    assert result.skipped == 1
+    assert result.total_ms == 35
+    assert result.avg_ms == 12
+    assert result.slowest_case == "b"
+    assert result.failures[0] == "b"
+    assert result.skipped_ids[0] == "c"
+}
+
+test "empty cases" {
+    let encoded = process_json("{\"cases\":[]}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == true
+    assert result.total_cases == 0
+    assert result.accounted == 0
+    assert result.accounted_ok == true
+    assert result.total_ms == 0
+    assert result.avg_ms == 0
+    assert result.pass_rate_pct == 0
+    assert result.slowest_case == ""
+    assert result.slowest_ms == 0
+}
+
+test "blank id rejected" {
+    let encoded = process_json("{\"cases\":[{\"id\":\"   \",\"outcome\":\"pass\",\"milliseconds\":10}]}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == false
+    assert result.error == "invalid or duplicate case"
+}
+
+test "overflow total_ms rejected" {
+    let cases: Vec<Case> = []
+    cases.push(Case { id: "a", outcome: "pass", milliseconds: std.u64.MAX })
+    cases.push(Case { id: "b", outcome: "pass", milliseconds: 1 })
+    let result = plan(Request { cases: cases })
+    assert result.ok == false
+    assert result.error == "duration overflow"
+}
+
+test "4096 cases accepted" {
+    let cases: Vec<Case> = []
+    for i in 0..4096 {
+        cases.push(Case { id: "c${i}", outcome: "pass", milliseconds: 1 })
+    }
+    let result = plan(Request { cases: cases })
+    assert result.ok == true
+    assert result.total_cases == 4096
+    assert result.passed == 4096
+    assert result.accounted == 4096
+    assert result.total_ms == 4096
+    assert result.avg_ms == 1
+    assert result.pass_rate_pct == 100
+}
+
+test "4097 cases rejected" {
+    let cases: Vec<Case> = []
+    for i in 0..4097 {
+        cases.push(Case { id: "c${i}", outcome: "pass", milliseconds: 1 })
+    }
+    let result = plan(Request { cases: cases })
+    assert result.ok == false
+    assert result.error == "case limit"
+}
+
+test "slowest case selection" {
+    let cases: Vec<Case> = []
+    cases.push(Case { id: "fast", outcome: "pass", milliseconds: 3 })
+    cases.push(Case { id: "slow", outcome: "skip", milliseconds: 42 })
+    cases.push(Case { id: "mid", outcome: "fail", milliseconds: 7 })
+    let result = plan(Request { cases: cases })
+    assert result.ok == true
+    assert result.slowest_case == "slow"
+    assert result.slowest_ms == 42
+}
+
+test "slowest case with zero durations" {
+    let cases: Vec<Case> = []
+    cases.push(Case { id: "a", outcome: "pass", milliseconds: 0 })
+    cases.push(Case { id: "b", outcome: "pass", milliseconds: 0 })
+    let result = plan(Request { cases: cases })
+    assert result.ok == true
+    assert result.slowest_case == "a"
+    assert result.slowest_ms == 0
+}
+
+test "determinism" {
+    let text = "{\"cases\":[{\"id\":\"a\",\"outcome\":\"pass\",\"milliseconds\":10},{\"id\":\"b\",\"outcome\":\"fail\",\"milliseconds\":20}]}"
+    let one = process_json(text)?
+    let two = process_json(text)?
+    assert one == two
+}
+
+test "pass rate pct rounding" {
+    let cases: Vec<Case> = []
+    cases.push(Case { id: "a", outcome: "pass", milliseconds: 1 })
+    cases.push(Case { id: "b", outcome: "pass", milliseconds: 1 })
+    cases.push(Case { id: "c", outcome: "fail", milliseconds: 1 })
+    let result = plan(Request { cases: cases })
+    assert result.pass_rate_pct == 67
+    let cases2: Vec<Case> = []
+    for i in 0..8 {
+        cases2.push(Case { id: "c${i}", outcome: if i == 0 { "pass" } else { "fail" }, milliseconds: 1 })
+    }
+    let result2 = plan(Request { cases: cases2 })
+    assert result2.pass_rate_pct == 13
+}
+
+test "avg ms guarded rounding" {
+    let cases: Vec<Case> = []
+    cases.push(Case { id: "a", outcome: "pass", milliseconds: 2 })
+    cases.push(Case { id: "b", outcome: "pass", milliseconds: 3 })
+    let result = plan(Request { cases: cases })
+    assert result.avg_ms == 3
+    assert result.total_ms == 5
 }

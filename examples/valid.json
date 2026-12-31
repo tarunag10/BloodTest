@@ -1,0 +1,1 @@
+{"cases":[{"id":"a","outcome":"pass","milliseconds":10},{"id":"b","outcome":"fail","milliseconds":20},{"id":"c","outcome":"skip","milliseconds":0}]}

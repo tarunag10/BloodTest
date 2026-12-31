@@ -1,0 +1,29 @@
+namespace blood_test
+
+test "score bps handles empty and exact" {
+    assert score_bps(0, 0) == 0
+    assert score_bps(10, 9) == 9000
+    assert score_bps(10, 10) == 10000
+    assert score_bps(4, 0) == 0
+}
+
+test "score bps rounds to nearest basis point" {
+    assert score_bps(3, 2) == 6667
+    assert score_bps(100, 95) == 9500
+    assert score_bps(6, 1) == 1667
+    assert score_bps(16, 15) == 9375
+}
+
+test "threshold boundary" {
+    assert threshold_ok(9000) == true
+    assert threshold_ok(9001) == true
+    assert threshold_ok(8999) == false
+}
+
+test "responses_equal compares all fields" {
+    let a = Response { ok: true, error: "", passed: 1, failed: 1, skipped: 1, total_cases: 3, accounted: 3, accounted_ok: true, total_ms: 30, avg_ms: 10, pass_rate_pct: 33, slowest_case: "b", slowest_ms: 20, failures: ["b"], skipped_ids: ["c"] }
+    let b = Response { ok: true, error: "", passed: 1, failed: 1, skipped: 1, total_cases: 3, accounted: 3, accounted_ok: true, total_ms: 30, avg_ms: 10, pass_rate_pct: 33, slowest_case: "b", slowest_ms: 20, failures: ["b"], skipped_ids: ["c"] }
+    assert responses_equal(a, b) == true
+    let c = Response { ok: true, error: "", passed: 1, failed: 1, skipped: 1, total_cases: 3, accounted: 3, accounted_ok: true, total_ms: 30, avg_ms: 10, pass_rate_pct: 33, slowest_case: "b", slowest_ms: 20, failures: [], skipped_ids: ["c"] }
+    assert responses_equal(a, c) == false
+}

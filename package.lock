@@ -1,0 +1,12 @@
+Lock {
+  deps: [
+    LockedDep {
+      name: "bloodworks"
+      url: "https://github.com/tarunag10/BloodWorks.git"
+      version: "0.1.1"
+      commit: "1530f09bf38057655e7bdf5b6d4a698cc35c6191"
+      hash: "blake3:7e0116224101ed86fc8ce3583bacc270728a2c7c95db7bed8cf9c5ef1be173e7"
+      path: "packages/core"
+    }
+  ]
+}
