@@ -15,13 +15,12 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/blood"
           curl -fsSL --retry 3 https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-linux-x86_64.tar.gz -o "$RUNNER_TEMP/blood.tar.gz"
-          echo "46722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b  $RUNNER_TEMP/blood.tar.gz" | sha256sum -c -
+          echo "6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b  $RUNNER_TEMP/blood.tar.gz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/blood.tar.gz" -C "$RUNNER_TEMP/blood"
           echo "$RUNNER_TEMP/blood" >> "$GITHUB_PATH"
       - run: sudo apt-get update && sudo apt-get install -y clang-19
       - name: Check desktop kernel matches CLI
-        run: |
-          python3 -c 'from pathlib import Path; w=Path("workflow.blood").read_text().split("\npub fn bench_")[0].replace("namespace blood_test","namespace test_desktop"); e=Path("engine.blood").read_text().split("\npub fn bench_")[0].split("namespace blood_test\n\n",1)[1]; assert w+"\n"+e==Path("desktop/kernel.blood").read_text()'
+        run: python3 scripts/check_desktop_kernel.py
       - working-directory: desktop
         env:
           BLOOD_CC: clang-19
