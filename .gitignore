@@ -6,3 +6,5 @@ desktop/desktop-app
 .env
 *.key
 *.pem
+__pycache__/
+*.pyc
